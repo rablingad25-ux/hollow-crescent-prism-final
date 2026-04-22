@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hollow Crescent Prism — Volume Calculator</title>
+<style>
+  :root{
+    --bg-0:#0b0820;
+    --bg-1:#15103a;
+    --violet:#7c3aed;
+    --violet-2:#a855f7;
+    --cyan:#c084fc;
+    --pink:#d946ef;
+    --text:#ece9ff;
+    --muted:#9b96c4;
+    --card:rgba(255,255,255,0.06);
+    --border:rgba(255,255,255,0.12);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:'Inter',-apple-system,system-ui,sans-serif;color:var(--text);
+    background:radial-gradient(1200px 800px at 80% -10%, #2a1d6b 0%, transparent 60%),
+               radial-gradient(900px 600px at -10% 110%, #4c1d95 0%, transparent 55%),
+               linear-gradient(180deg,var(--bg-0),var(--bg-1));
+    overflow-x:hidden;
+  }
+  .app{display:grid;grid-template-columns:380px 1fr;min-height:100vh}
+  @media(max-width:900px){.app{grid-template-columns:1fr}}
+
+  /* ---------- Sidebar ---------- */
+  .panel{padding:28px;border-right:1px solid var(--border);
+    backdrop-filter:blur(18px);background:rgba(11,8,32,0.55);
+    position:relative;z-index:2}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .logo{width:38px;height:38px;border-radius:12px;
+    background:conic-gradient(from 200deg,var(--violet),var(--cyan),var(--pink),var(--violet));
+    box-shadow:0 8px 30px rgba(124,58,237,.5);}
+  h1{font-size:18px;margin:0;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:12.5px;margin:4px 0 22px}
+
+  .field{margin-bottom:14px}
+  .field label{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:6px}
+  .field label b{color:var(--text);font-weight:600}
+  .field input[type=range]{width:100%;accent-color:var(--violet-2)}
+  .field input[type=number]{
+    width:100%;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05);
+    border:1px solid var(--border);color:var(--text);font-size:14px;outline:none;
+    transition:border .15s,box-shadow .15s}
+  .field input[type=number]:focus{border-color:var(--violet-2);box-shadow:0 0 0 3px rgba(168,85,247,.25)}
+
+  .row{display:grid;grid-template-columns:1fr 90px;gap:10px;align-items:center}
+
+  button.cta{
+    width:100%;margin-top:8px;padding:13px 18px;border:none;border-radius:12px;cursor:pointer;
+    font-size:14px;font-weight:600;color:white;letter-spacing:.3px;
+    background:linear-gradient(135deg,var(--violet),var(--pink));
+    box-shadow:0 10px 30px rgba(124,58,237,.45);
+    transition:transform .12s,box-shadow .12s}
+  button.cta:hover{transform:translateY(-1px);box-shadow:0 14px 36px rgba(236,72,153,.45)}
+
+  .results{margin-top:22px;padding:18px;border-radius:14px;background:var(--card);border:1px solid var(--border)}
+  .results h3{margin:0 0 12px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px}
+  .stat{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed var(--border);font-size:14px}
+  .stat:last-child{border-bottom:none}
+  .stat .v{font-variant-numeric:tabular-nums;color:var(--cyan);font-weight:600}
+  .vol{margin-top:10px;padding:14px;border-radius:12px;
+    background:linear-gradient(135deg,rgba(124,58,237,.25),rgba(34,211,238,.18));
+    border:1px solid rgba(168,85,247,.45);text-align:center}
+  .vol .label{font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase}
+  .vol .num{font-size:30px;font-weight:700;margin-top:4px;
+    background:linear-gradient(90deg,var(--violet-2),var(--cyan));
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .err{margin-top:12px;padding:10px 12px;border-radius:10px;background:rgba(236,72,153,.15);
+    border:1px solid rgba(236,72,153,.45);color:#ffd1e6;font-size:13px;display:none}
+
+  /* ---------- 3D stage ---------- */
+  .stage{position:relative}
+  #canvas3d{position:absolute;inset:0;display:block}
+  .legend{position:absolute;top:18px;right:20px;padding:10px 14px;border-radius:10px;
+    background:rgba(11,8,32,.55);border:1px solid var(--border);font-size:12px;color:var(--muted);backdrop-filter:blur(10px)}
+  .legend b{color:var(--text)}
+  .footer{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);
+    font-size:11px;color:var(--muted);letter-spacing:1.2px;text-transform:uppercase}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ===== Control Panel ===== -->
+  <aside class="panel">
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>Crescent Volume Lab</h1>
+        <div class="sub">Hollow Crescent Prism · .NET 10 + Three.js</div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label><b>Outer Radius</b> (R) <span id="vR">10.0</span></label>
+      <div class="row">
+        <input type="range" id="R" min="2" max="30" step="0.1" value="10">
+        <input type="number" id="Rn" min="0.1" step="0.1" value="10">
+      </div>
+    </div>
+
+    <div class="field">
+      <label><b>Cutter Radius</b> (r) <span id="vr">8.0</span></label>
+      <div class="row">
+        <input type="range" id="r" min="1" max="30" step="0.1" value="8">
+        <input type="number" id="rn" min="0.1" step="0.1" value="8">
+      </div>
+    </div>
+
+    <div class="field">
+      <label><b>Center Distance</b> (d) <span id="vd">4.0</span></label>
+      <div class="row">
+        <input type="range" id="d" min="0.5" max="30" step="0.1" value="4">
+        <input type="number" id="dn" min="0.1" step="0.1" value="4">
+      </div>
+    </div>
+
+    <div class="field">
+      <label><b>Wall Thickness</b> (t) <span id="vt">0.6</span></label>
+      <div class="row">
+        <input type="range" id="t" min="0.1" max="5" step="0.05" value="0.6">
+        <input type="number" id="tn" min="0.05" step="0.05" value="0.6">
+      </div>
+    </div>
+
+    <div class="field">
+      <label><b>Length</b> (L) <span id="vL">20.0</span></label>
+      <div class="row">
+        <input type="range" id="L" min="1" max="60" step="0.5" value="20">
+        <input type="number" id="Ln" min="0.1" step="0.1" value="20">
+      </div>
+    </div>
+
+    <button class="cta" id="calcBtn">Calculate Volume</button>
+    <div class="err" id="err"></div>
+
+    <div class="results" id="results">
+      <h3>Results</h3>
+      <div class="stat"><span>Outer Crescent Area</span><span class="v" id="oA">—</span></div>
+      <div class="stat"><span>Inner Crescent Area</span><span class="v" id="iA">—</span></div>
+      <div class="stat"><span>Cross-Section Area</span><span class="v" id="cA">—</span></div>
+      <div class="stat"><span>Surface Area (≈)</span><span class="v" id="sA">—</span></div>
+      <div class="vol">
+        <div class="label">Volume</div>
+        <div class="num"><span id="vol">—</span> <span style="font-size:14px;color:var(--muted)">units³</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===== 3D Stage ===== -->
+  <main class="stage">
+    <canvas id="canvas3d"></canvas>
+    <div class="legend">Drag to rotate · scroll to zoom · <b>auto-spin on</b></div>
+    <div class="footer">Hollow Crescent Prism · Live 3D Preview</div>
+  </main>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------- Three.js setup ----------
+const canvas = document.getElementById('canvas3d');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(window.devicePixelRatio);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 2000);
+camera.position.set(55, 35, 65);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 1.1;
+controls.minDistance = 5;
+controls.maxDistance = 400;
+
+// Lights
+scene.add(new THREE.AmbientLight(0x9b7ae0, 0.6));
+const key = new THREE.DirectionalLight(0xffffff, 1.15); key.position.set(20,30,20); scene.add(key);
+const rim = new THREE.PointLight(0xa855f7, 1.6, 220); rim.position.set(-30,10,-20); scene.add(rim);
+const deep = new THREE.PointLight(0x6d28d9, 1.2, 220); deep.position.set(25,-15,15); scene.add(deep);
+
+// Grid floor
+const grid = new THREE.GridHelper(120, 30, 0x6b5fb5, 0x2a225a);
+grid.position.y = -22; scene.add(grid);
+
+let prismMesh = null;
+let edgeMesh  = null;
+
+function buildCrescentShape(R, r, d, hole=false, t=0){
+  // Outer crescent path: outer big arc + inner cutter arc, both as circles subtracted via Shape+hole
+  // We'll construct the crescent by tracing the arcs analytically.
+  const Ro = hole ? R - t : R;
+  const ri = hole ? r + t : r;
+  if (Ro <= 0) return null;
+
+  // Intersection points of the two circles: big at (0,0) radius Ro, cutter at (d,0) radius ri.
+  const a = (d*d + Ro*Ro - ri*ri) / (2*d);
+  const h2 = Ro*Ro - a*a;
+  if (h2 < 0) return null;
+  const h = Math.sqrt(h2);
+  const px = a, py = h;       // upper intersection
+  const qx = a, qy = -h;      // lower intersection
+
+  const angOuterTop = Math.atan2(py, px);
+  const angOuterBot = Math.atan2(qy, qx);   // negative
+  // Outer arc: go the LONG way around (outside the cutter), i.e. counter-clockwise
+  // from angOuterBot up through π and down to angOuterTop.
+  const angCutTop = Math.atan2(py - 0, px - d);
+  const angCutBot = Math.atan2(qy - 0, qx - d);
+  // Cutter arc: short arc on the side facing the big circle, traversed clockwise so the
+  // interior of the crescent is on the left.
+
+  const shape = new THREE.Shape();
+  // Start at lower intersection
+  shape.moveTo(qx, qy);
+  // Outer arc CCW from bottom intersection → top intersection (long way around big circle)
+  // Three.Shape.absarc(x,y,radius,startAngle,endAngle,clockwise)
+  shape.absarc(0, 0, Ro, angOuterBot, angOuterTop, false);
+  // Cutter arc back from top → bottom (short arc on the inside), clockwise
+  shape.absarc(d, 0, ri, angCutTop, angCutBot, true);
+  return shape;
+}
+
+function rebuildPrism(R, r, d, t, L){
+  if (prismMesh){ scene.remove(prismMesh); prismMesh.geometry.dispose(); }
+  if (edgeMesh){  scene.remove(edgeMesh);  edgeMesh.geometry.dispose(); }
+
+  const outer = buildCrescentShape(R, r, d, false, 0);
+  if (!outer) return;
+  const inner = buildCrescentShape(R, r, d, true,  t);
+  if (inner) outer.holes.push(new THREE.Path(inner.getPoints(64)));
+
+  const geo = new THREE.ExtrudeGeometry(outer, {
+    depth: L,
+    bevelEnabled: true,
+    bevelThickness: 0.25,
+    bevelSize: 0.25,
+    bevelSegments: 3,
+    curveSegments: 128,
+  });
+  // Center the prism on the origin so it spins in place.
+  geo.translate(0, 0, -L/2);
+  // Orient the length axis along world-X so the extrusion depth is clearly visible.
+  geo.rotateY(Math.PI/2);
+  geo.computeVertexNormals();
+
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: 0x8b5cf6,                       // vivid purple
+    emissive: 0x4c1d95,                    // deep purple inner glow
+    emissiveIntensity: 0.25,
+    metalness: 0.45,
+    roughness: 0.22,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.12,
+    sheen: 0.8,
+    sheenColor: new THREE.Color(0xc084fc), // light-purple sheen
+  });
+  prismMesh = new THREE.Mesh(geo, mat);
+  scene.add(prismMesh);
+
+  const edges = new THREE.EdgesGeometry(geo, 25);
+  edgeMesh = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({color:0xffffff, transparent:true, opacity:0.18}));
+  scene.add(edgeMesh);
+
+  // Auto-fit camera so the prism is always nicely framed in 3/4 view.
+  const box = new THREE.Box3().setFromObject(prismMesh);
+  const size = box.getSize(new THREE.Vector3()).length();
+  const centre = box.getCenter(new THREE.Vector3());
+  controls.target.copy(centre);
+  camera.position.copy(centre).add(new THREE.Vector3(size*0.75, size*0.55, size*0.95));
+  camera.near = Math.max(0.01, size/200);
+  camera.far  = size*20;
+  camera.updateProjectionMatrix();
+}
+
+function resize(){
+  const stage = canvas.parentElement;
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w/h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize); resize();
+
+(function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene,camera); })();
+
+// ---------- UI wiring ----------
+const ids = ['R','r','d','t','L'];
+const labels = {R:'vR',r:'vr',d:'vd',t:'vt',L:'vL'};
+function syncFromRange(id){
+  const v = parseFloat(document.getElementById(id).value);
+  document.getElementById(id+'n').value = v;
+  document.getElementById(labels[id]).textContent = v.toFixed(2);
+  scheduleUpdate();
+}
+function syncFromNum(id){
+  const v = parseFloat(document.getElementById(id+'n').value);
+  if (!isFinite(v)) return;
+  document.getElementById(id).value = v;
+  document.getElementById(labels[id]).textContent = v.toFixed(2);
+  scheduleUpdate();
+}
+ids.forEach(id=>{
+  document.getElementById(id).addEventListener('input', ()=>syncFromRange(id));
+  document.getElementById(id+'n').addEventListener('input', ()=>syncFromNum(id));
+});
+
+let pendingTimer = null;
+function scheduleUpdate(){
+  clearTimeout(pendingTimer);
+  pendingTimer = setTimeout(()=>{ rebuildAndCalc(false); }, 90);
+}
+
+document.getElementById('calcBtn').addEventListener('click', ()=>rebuildAndCalc(true));
+
+function readInputs(){
+  return {
+    outerRadius:    parseFloat(document.getElementById('Rn').value),
+    cutterRadius:   parseFloat(document.getElementById('rn').value),
+    centerDistance: parseFloat(document.getElementById('dn').value),
+    wallThickness:  parseFloat(document.getElementById('tn').value),
+    length:         parseFloat(document.getElementById('Ln').value),
+  };
+}
+
+async function rebuildAndCalc(showErrPanel){
+  const i = readInputs();
+  // Visual rebuild — even invalid combos should fail gracefully
+  try { rebuildPrism(i.outerRadius, i.cutterRadius, i.centerDistance, i.wallThickness, i.length); }
+  catch(e){ /* ignore */ }
+
+  // Server-side authoritative calculation
+  try {
+    const res = await fetch('/api/calculate', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(i)
+    });
+    const data = await res.json();
+    const errEl = document.getElementById('err');
+    if (!data.valid){
+      errEl.textContent = data.message;
+      errEl.style.display = 'block';
+      ['oA','iA','cA','sA','vol'].forEach(id=>document.getElementById(id).textContent='—');
+      return;
+    }
+    errEl.style.display='none';
+    document.getElementById('oA').textContent  = data.outerCrescentArea.toFixed(3);
+    document.getElementById('iA').textContent  = data.innerCrescentArea.toFixed(3);
+    document.getElementById('cA').textContent  = data.crossSectionArea.toFixed(3);
+    document.getElementById('sA').textContent  = data.surfaceAreaApprox.toFixed(2);
+    document.getElementById('vol').textContent = data.volume.toFixed(3);
+  } catch(e){
+    if (showErrPanel){
+      const errEl = document.getElementById('err');
+      errEl.textContent = 'Could not reach calculation API.';
+      errEl.style.display='block';
+    }
+  }
+}
+
+// initial render
+rebuildAndCalc(false);
+</script>
+</body>
+</html>
